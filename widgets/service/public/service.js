@@ -10,7 +10,7 @@ function onHomeyReady(Homey) {
   const replacementDays = Number.isInteger(settings.replacementDays) ? settings.replacementDays : 90;
   const testDays = Number.isInteger(settings.testDays) ? settings.testDays : 7;
   const path = '/' + replacementDays + '/' + testDays;
-  let pending = false;
+  let generation = 0;
 
   function renderCount(element, entry) {
     element.textContent = entry.checked ? entry.due : '—';
@@ -18,10 +18,14 @@ function onHomeyReady(Homey) {
   }
 
   async function refresh() {
-    if (pending) return;
-    pending = true;
+    const request = ++generation;
+    let timeout;
     try {
-      const { alarms, replacement, lastTest } = await Homey.api('GET', path, {});
+      const deadline = new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Widget refresh timed out')), 15_000);
+      });
+      const { alarms, replacement, lastTest } = await Promise.race([Homey.api('GET', path, {}), deadline]);
+      if (request !== generation) return;
       renderCount(replacementCount, replacement);
       renderCount(testCount, lastTest);
       const coverage = (entry) => alarms ? ' · ' + entry.checked + '/' + alarms + ' checked' : '';
@@ -31,18 +35,28 @@ function onHomeyReady(Homey) {
       if (!alarms) status.textContent = 'Pair a HomeLINK alarm to see dates';
       else if (!replacement.checked && !lastTest.checked) status.textContent = 'Waiting for usable HomeLINK dates';
     } catch {
+      if (request !== generation) return;
       renderCount(replacementCount, {});
       renderCount(testCount, {});
       replacementDetail.textContent = 'Dates unavailable';
       testDetail.textContent = 'Dates unavailable';
       status.textContent = 'Homey could not load service dates';
     } finally {
-      pending = false;
+      clearTimeout(timeout);
     }
   }
 
   Homey.ready();
   refresh();
-  const timer = setInterval(refresh, 60_000);
-  window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
+  let timer = setInterval(refresh, 60_000);
+  window.addEventListener('pagehide', () => {
+    generation += 1;
+    clearInterval(timer);
+    timer = undefined;
+  });
+  window.addEventListener('pageshow', () => {
+    if (timer !== undefined) return;
+    refresh();
+    timer = setInterval(refresh, 60_000);
+  });
 }

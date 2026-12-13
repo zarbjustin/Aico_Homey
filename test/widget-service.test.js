@@ -49,6 +49,7 @@ test('renders partial coverage, known zero and a failed refresh without retainin
   let fail = false;
   const context = {
     document: { getElementById: (id) => nodes.get(id) },
+    setTimeout, clearTimeout,
     window: { addEventListener() {} },
     setInterval(callback) { refresh = callback; },
   };

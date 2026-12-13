@@ -58,3 +58,12 @@ test('rejects missing, impossible or future service evidence and invalid thresho
   assert.throws(() => replacementDueWithin('2028-02-29', 0.5, now, london), /whole number/);
   assert.throws(() => replacementDueWithin('2028-02-29', 0, now, undefined), /timezone is unavailable/);
 });
+
+test('uses a consistent three-letter month on narrow device details throughout the year', () => {
+  const format = createDeviceDateFormatter(Date.UTC(2031, 0, 1), london);
+  for (let month = 0; month < 12; month++) {
+    const date = new Date(Date.UTC(2031, month, 23, 18, 58)).toISOString();
+    assert.match(format(date), /^23 [A-Z][a-z]{2} \d{2}:58$/);
+    assert.match(format(date, { dateOnly: true }), /^23 [A-Z][a-z]{2} 2031$/);
+  }
+});

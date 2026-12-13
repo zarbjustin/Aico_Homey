@@ -4,7 +4,7 @@ const { getModelArtwork } = require('./lib/device-icons');
 
 module.exports = {
   async getConnectionStatus({ homey }) {
-    const status = homey.app.getConnectionStatus();
+    const status = await homey.app.getSettingsConnectionStatus();
     if (status.state !== 'available') return status;
     return { ...status, modelArtwork: getModelArtwork(status.summary.models) };
   },

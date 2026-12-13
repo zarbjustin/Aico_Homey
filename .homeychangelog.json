@@ -1,4 +1,7 @@
 {
+  "1.0.1": {
+    "en": "Show detected devices before pairing, refresh reports after outages and handle incomplete alerts more carefully. Dashboard widgets recover from stalled updates and device dates use shorter month names."
+  },
   "1.0.0": {
     "en": "First Homey App Store release. View HomeLINK device health, maintenance and service dates, with model-specific icons, Homey dashboard widgets and a guided connection setup."
   }

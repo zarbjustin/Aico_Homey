@@ -93,12 +93,12 @@ class HomeLinkDevice extends Homey.Device {
   }
 
   hasFreshMaintenance() {
-    return this.getAvailable() && this.#maintenance.count() !== undefined;
+    return this.getDashboardStatus().maintenanceCount !== null;
   }
 
   hasActiveMaintenance() {
-    const count = this.#maintenance.count();
-    if (!this.getAvailable() || count === undefined) throw new Error('HomeLINK maintenance data is unavailable.');
+    const count = this.getDashboardStatus().maintenanceCount;
+    if (count === null) throw new Error('HomeLINK maintenance data is unavailable.');
     return count > 0;
   }
 

@@ -61,6 +61,7 @@ async function openHomeyPage(page, folder, fixture) {
       getSettings: () => ({ replacementDays: 30, testDays: 14 }),
       api(method, url, body, callback) {
         state.paths.push(method + ' ' + url);
+        if (kind === 'widget' && state.hang) return new Promise(resolve => { state.release = resolve; });
         if (kind === 'widget') return state.fail ? Promise.reject(new Error('Fixture offline')) : Promise.resolve(state.response);
         if (url === '/connection/check') {
           return body.clientId === 'verified-fixture' ? callback(null, { summary }) :
@@ -288,5 +289,37 @@ for (const colorScheme of ['light', 'dark']) {
       await expect(page.locator('#status')).toHaveText(/could not load service dates/);
       await expectNarrowLayout(page, 220, 160);
     });
+  });
+}
+
+for (const [name, response, counter] of [
+  ['overview', overview, '#maintenance'],
+  ['service', service, '#replacement-count'],
+]) {
+  test(name + ' recovers from a stalled request and resumes after a cached page restore', async ({ page }) => {
+    await page.clock.install();
+    await openHomeyPage(page, 'widgets/' + name + '/public', { kind: 'widget', name, response });
+    const count = page.locator(counter);
+    await expect(count).toHaveText('0');
+    await page.evaluate(() => { window.qa.hang = true; });
+    await page.clock.fastForward(60_000);
+    await page.clock.fastForward(15_000);
+    await expect(count).toHaveText('—', { timeout: 1000 });
+    await page.evaluate(() => { window.qa.hang = false; });
+    await page.clock.fastForward(45_000);
+    await expect(count).toHaveText('0');
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      window.qa.fail = true;
+    });
+    await page.clock.fastForward(120_000);
+    expect(await page.evaluate(() => window.qa.paths.length)).toBe(3);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await expect(count).toHaveText('—');
+    await page.evaluate(() => { window.qa.release(window.qa.response); window.qa.fail = false; });
+    await expect(count).toHaveText('—');
+    await page.clock.fastForward(60_000);
+    await expect(count).toHaveText('0');
+    expect(await page.evaluate(() => window.qa.paths.length)).toBe(5);
   });
 }

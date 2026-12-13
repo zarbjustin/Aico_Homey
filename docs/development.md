@@ -10,7 +10,7 @@ One client shares inventory requests across pairing and all device tiles. The ap
 
 ## Account onboarding
 
-Two authenticated [Homey app API](https://apps.developer.homey.app/advanced/web-api) routes support connection setup. The connection check tests the entered key in a separate client. The saved connection route reports the health of the most recent inventory read and returns only aggregate counts and canonical model names. The client never returns a saved key to the settings page. The Homey settings manager writes the submitted key after its check succeeds.
+Two authenticated [Homey app API](https://apps.developer.homey.app/advanced/web-api) routes support connection setup. The connection check tests the entered key in a separate client. The saved connection route reports the health of the most recent inventory read, aggregate counts, canonical model names and bundled artwork. Before the first pairing, opening settings or refreshing status requests inventory on demand using the saved key and the shared 20-second cache. Background polling starts when a device is paired. The client never returns a saved key to the settings page. The Homey settings manager writes the submitted key after its check succeeds.
 
 To repair access, verify and save a replacement key from the same HomeLINK account. Pairing rests on the same stable device IDs and leaves existing tiles and Flows in place. The app closes the previous session, resets its cached observations and rechecks its registered devices. Rejecting a candidate leaves the prior session in place.
 
@@ -46,7 +46,7 @@ During first-home acceptance, compare values, units and measurement timestamps w
 
 ## Device detail dates
 
-The detail screen shows current-year timestamps in Homey's time zone. Dates from other years include the year. HomeLINK date-only values and replacement dates keep their original calendar day. **Last seen** comes from HomeLINK's device metadata. **Inventory fetched** and **Alerts fetched** show when Homey read the cloud data. **Readings sampled** is the oldest sample among the displayed environmental measurements.
+The detail screen shows current-year timestamps in Homey's time zone with three-letter month names. Dates from other years include the year. HomeLINK date-only values and replacement dates keep their original calendar day. **Last seen** comes from HomeLINK's device metadata. **Inventory fetched** and **Alerts fetched** show when Homey read the cloud data. **Readings sampled** is the oldest sample among the displayed environmental measurements.
 
 Existing date capability IDs still hold the original values, including full UTC timestamps when reported. The app adds separate display capabilities to existing pairings and prevents them from generating additional Flow tags or Insights series.
 
@@ -61,7 +61,7 @@ The app reads `GET /v1/property/{reference}/alerts` for properties linked to pai
 
 ## Maintenance automation
 
-[Maintenance Flow cards](flows.md) compare complete, recent snapshots of the same device and property. The first snapshot after startup, relinking, a credential change, an unavailable feed or a stale interval seeds the baseline. Existing reports remain visible for conditions and display. A later fresh sample can trigger on newly observed active identifiers or a change from positive to zero. The availability condition treats a sample older than seven minutes as unavailable. This allows for the five-minute alert refresh interval and two additional inventory polls.
+[Maintenance Flow cards](flows.md) compare complete, recent snapshots of the same device and property. The first snapshot after startup, relinking, a credential change, an unavailable feed or a stale interval seeds the baseline. Existing reports remain visible for conditions and display. A later fresh sample can trigger on newly observed active identifiers or a change from positive to zero. After an inventory outage or a change of property, the next read bypasses the affected property’s alert and readings caches. The maintenance conditions require inventory no more than three minutes old and an alert sample no more than seven minutes old. This allows for the five-minute alert refresh interval and two additional inventory polls.
 
 The [alarm Flow preview](alarm-preview.md) shares the alert snapshot and freshness logic. It checks the REST alarm category and event code, resolves the paired device, and discards ambiguous alarm snapshots. Existing maintenance cards continue using their own validated view. The [overview widget](widget.md) reads only the app’s cached device projections.
 

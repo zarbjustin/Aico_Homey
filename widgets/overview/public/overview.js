@@ -6,7 +6,7 @@ function onHomeyReady(Homey) {
   const maintenance = document.getElementById('maintenance');
   const checked = document.getElementById('checked');
   const status = document.getElementById('status');
-  let pending = false;
+  let generation = 0;
 
   function render(overview) {
     reporting.textContent = overview.paired ? overview.reporting + '/' + overview.paired : '—';
@@ -24,11 +24,16 @@ function onHomeyReady(Homey) {
   }
 
   async function refresh() {
-    if (pending) return;
-    pending = true;
+    const request = ++generation;
+    let timeout;
     try {
-      render(await Homey.api('GET', '/', {}));
+      const deadline = new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Widget refresh timed out')), 15_000);
+      });
+      const result = await Promise.race([Homey.api('GET', '/', {}), deadline]);
+      if (request === generation) render(result);
     } catch {
+      if (request !== generation) return;
       reporting.textContent = '—';
       coverage.textContent = 'Data unavailable';
       maintenance.textContent = '—';
@@ -36,12 +41,21 @@ function onHomeyReady(Homey) {
       checked.textContent = 'Reports unavailable';
       status.textContent = 'Homey could not load the overview';
     } finally {
-      pending = false;
+      clearTimeout(timeout);
     }
   }
 
   Homey.ready();
   refresh();
-  const timer = setInterval(refresh, 60_000);
-  window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
+  let timer = setInterval(refresh, 60_000);
+  window.addEventListener('pagehide', () => {
+    generation += 1;
+    clearInterval(timer);
+    timer = undefined;
+  });
+  window.addEventListener('pageshow', () => {
+    if (timer !== undefined) return;
+    refresh();
+    timer = setInterval(refresh, 60_000);
+  });
 }
