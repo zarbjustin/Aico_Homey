@@ -22,6 +22,8 @@ class HomeLinkApp extends Homey.App {
   #inventoryStatus;
   #lastRead = {};
   #devices = new Set();
+  #previousProperty = new WeakMap();
+  #refreshPreview = false;
   #sync;
   #repeat = false;
   #stopped = false;
@@ -35,6 +37,7 @@ class HomeLinkApp extends Homey.App {
     if (key === MQTT_KEY) this.#configureMqtt();
     if (key === ALARM_PREVIEW_KEY) {
       this.#resetAlarmPreview();
+      this.#refreshPreview = this.#alarmPreviewSince !== null;
       this.#requestSync();
     }
   };
@@ -58,7 +61,8 @@ class HomeLinkApp extends Homey.App {
   }
 
   get alarmPreviewSince() {
-    return this.#alarmPreviewSince;
+    // Ignore the in-flight poll until a sync starts under the new setting.
+    return this.#refreshPreview ? null : this.#alarmPreviewSince;
   }
 
   #resetAlarmPreview() {
@@ -72,6 +76,8 @@ class HomeLinkApp extends Homey.App {
     this.#client = credentials ? new HomeLinkClient(credentials) : undefined;
     this.#inventoryStatus = undefined;
     this.#lastRead = {};
+    this.#previousProperty = new WeakMap();
+    this.#refreshPreview = false;
     for (const device of this.#devices) device.invalidateObservations();
     this.#resetAlarmPreview();
     this.#configureMqtt();
@@ -172,6 +178,18 @@ class HomeLinkApp extends Homey.App {
     return status;
   }
 
+  async getSettingsConnectionStatus() {
+    // There is no poller reading inventory before the first pairing.
+    if (!this.#stopped && this.#client && !this.#devices.size) {
+      try {
+        await this.discover();
+      } catch {
+        // discover records a redacted status for the current session.
+      }
+    }
+    return this.getConnectionStatus();
+  }
+
   async discover({ refresh = false } = {}) {
     const client = this.#client;
     if (!client) throw new Error('Add HomeLINK Web API credentials in the app settings.');
@@ -234,6 +252,8 @@ class HomeLinkApp extends Homey.App {
 
   async #syncDevices(refresh) {
     const client = this.#client;
+    const refreshPreview = this.#refreshPreview;
+    this.#refreshPreview = false;
     let snapshot;
     let message;
     try {
@@ -247,14 +267,23 @@ class HomeLinkApp extends Homey.App {
       const record = snapshot?.devices.get(id);
       return { device, record: record?.model === model ? record : undefined };
     });
+    // A pre-gap cache entry cannot serve as the first observation after recovery.
+    const recovering = new Set();
+    for (const { device, record } of devices) {
+      const reference = record?.propertyReference;
+      if (reference && this.#previousProperty.has(device) && this.#previousProperty.get(device) !== reference) {
+        recovering.add(reference);
+      }
+      this.#previousProperty.set(device, reference);
+    }
     const references = Array.from(new Set(devices.map(({ record }) => record?.propertyReference).filter(Boolean)));
     const maintenance = await this.#readProperties(client, references, 'maintenance',
-      (reference) => client.getPropertyMaintenance(reference, { refresh }));
+      (reference) => client.getPropertyMaintenance(reference, { refresh: refresh || refreshPreview || recovering.has(reference) }));
     const environmentalProperties = Array.from(new Set(devices
       .filter(({ record }) => record?.hasReadings)
       .map(({ record }) => record.propertyReference).filter(Boolean)));
     const readings = this.#readProperties(client, environmentalProperties, 'environmental',
-      (reference) => client.getPropertyReadings(reference));
+      (reference) => client.getPropertyReadings(reference, { refresh: recovering.has(reference) }));
     await Promise.allSettled(devices.map(async ({ device, record }) => {
       const current = () => !this.#stopped && client === this.#client && this.#devices.has(device);
       if (!current()) return;

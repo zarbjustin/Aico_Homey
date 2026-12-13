@@ -189,3 +189,95 @@ test('simulated household acceptance', { timeout: 10_000 }, async (t) => {
     assert.match(report, /MQTT listener — Listening\nAlarm Flow preview — Enabled/);
   });
 });
+
+test('recovery within the cache window reads a new baseline without replaying outage reports', async (t) => {
+  const house = createHousehold(t);
+  house.setPreview(true);
+  await house.start();
+  house.cloud.down = true;
+  await house.pollAfter(MINUTE);
+  assert.equal(house.device('fire').getAvailable(), false);
+
+  house.cloud.down = false;
+  house.cloud.alerts.get(NORTH).push(
+    alert('fire', 'missed', 'FIRE_ALARM'),
+    alert('fire', 'existing-fault', 'HEAD_REMOVED', 'FAULT'),
+  );
+  house.cloud.sampleAt = new Date(Date.now()).toISOString();
+  await house.pollAfter(MINUTE);
+  assert.equal(house.device('fire').getCapabilityValue(ACTIVE), '1 active');
+  assert.equal(house.device('air').getCapabilityValue('homelink_readings_sampled_at'), house.cloud.sampleAt);
+  await house.pollAfter(5 * MINUTE);
+  assert.deepEqual(house.triggers, []);
+  house.cloud.alerts.get(NORTH).push(alert('fire', 'after-recovery', 'FIRE_ALARM'));
+  await house.pollAfter(5 * MINUTE);
+  assert.deepEqual(house.triggers.map(({ id, tokens }) => [id, tokens.new_count]), [[FIRE_FLOW, 1]]);
+});
+
+test('maintenance conditions and the overview agree when inventory has gone stale', async (t) => {
+  const house = createHousehold(t);
+  await house.start();
+  const device = house.device('fire');
+  house.advanceTime(3 * MINUTE + 1);
+  assert.equal(device.getDashboardStatus().maintenanceCount, null);
+  assert.equal(await house.conditions.get('homelink_maintenance_data_available')({ device }), false);
+  await assert.rejects(house.conditions.get('homelink_maintenance_active')({ device }), /unavailable/);
+});
+
+test('enabling preview between polls seeds promptly and captures the next report without MQTT', async (t) => {
+  const house = createHousehold(t);
+  await house.start();
+  await house.pollAfter(MINUTE);
+  house.setPreview(true);
+  await house.settle();
+  assert.deepEqual(house.triggers, []);
+  house.cloud.alerts.get(NORTH).push(alert('co', 'after-enable', 'CO_ALARM'));
+  await house.pollAfter(5 * MINUTE);
+  assert.deepEqual(house.triggers.map(({ id }) => id), [CO_FLOW]);
+});
+
+test('malformed categories and conflicting report IDs cannot clear maintenance or trigger preview', async (t) => {
+  const house = createHousehold(t);
+  house.setPreview(true);
+  const fault = alert('fire', 'fault', 'HEAD_REMOVED', 'FAULT');
+  house.cloud.alerts.set(NORTH, [fault]);
+  await house.start();
+  for (const rows of [
+    [{ ...fault, category: ' FAULT' }],
+    [fault, alert('fire', fault.id, 'FIRE_ALARM')],
+    [{ ...fault, eventType: ' ' }],
+  ]) {
+    house.cloud.alerts.set(NORTH, rows);
+    await house.pollAfter(5 * MINUTE);
+    assert.equal(house.device('fire').getCapabilityValue(ACTIVE), 'Unknown');
+    assert.equal(house.device('combined').getCapabilityValue(ACTIVE), 'None reported');
+    assert.deepEqual(house.triggers, []);
+  }
+  house.cloud.alerts.set(NORTH, [fault]);
+  await house.pollAfter(MINUTE);
+  assert.equal(house.device('fire').getCapabilityValue(ACTIVE), '1 active');
+  assert.deepEqual(house.triggers, []);
+});
+
+test('an alert read started before enabling preview cannot seed the new session', async (t) => {
+  const house = createHousehold(t);
+  await house.start();
+  const pending = Promise.withResolvers();
+  let reads = 0;
+  house.cloud.beforeAlertResponse = async (property) => {
+    if (property !== NORTH) return;
+    if (++reads === 1) await pending.promise;
+    house.advanceTime(10);
+  };
+  await house.pollAfter(5 * MINUTE);
+  assert.equal(reads, 1);
+  house.cloud.alerts.get(NORTH).push(alert('co', 'already-active', 'CO_ALARM'));
+  house.setPreview(true);
+  pending.resolve();
+  await house.settle();
+  assert.equal(reads, 2);
+  assert.deepEqual(house.triggers, []);
+  house.cloud.alerts.get(NORTH).push(alert('co', 'new', 'CO_ALARM'));
+  await house.pollAfter(5 * MINUTE);
+  assert.deepEqual(house.triggers.map(({ id, tokens }) => [id, tokens.new_count]), [[CO_FLOW, 1]]);
+});

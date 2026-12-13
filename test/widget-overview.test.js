@@ -34,6 +34,7 @@ test('the widget webview renders known zero and replaces the data on a read erro
   const source = readFileSync(require.resolve('../widgets/overview/public/overview.js'), 'utf8');
   const ctx = {
     document: { getElementById: (id) => elements[id] },
+    setTimeout, clearTimeout,
     window: { addEventListener: () => {} },
     setInterval: (fn) => { refresh = fn; },
     clearInterval: () => {},

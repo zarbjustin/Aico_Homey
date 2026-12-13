@@ -82,7 +82,9 @@ function createHousehold(t) {
     assert.ok(cloud.alerts.has(property), 'Unexpected request to ' + pathname);
     if (resource === 'alerts') {
       const results = cloud.alerts.get(property);
-      return Response.json({ count: results.length, results });
+      const response = Response.json({ count: results.length, results });
+      await cloud.beforeAlertResponse?.(property);
+      return response;
     }
     if (searchParams.get('date') !== cloud.sampleAt.slice(0, 10)) return Response.json([]);
     const rows = property === NORTH
@@ -189,6 +191,7 @@ function createHousehold(t) {
     id: (name) => deviceId(serial(name)),
     device: (name) => tiles.get(deviceId(serial(name))),
     setPreview(enabled) { saved.set(PREVIEW, enabled); settings.emit('set', PREVIEW); },
+    advanceTime(delay) { now += delay; },
     async pollAfter(delay) { now += delay; poll(); await settle(); },
     connect() { broker.emit('connect'); },
     disconnect() { broker.emit('close'); },

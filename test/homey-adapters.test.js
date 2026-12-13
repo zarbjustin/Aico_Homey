@@ -243,7 +243,7 @@ test('coalesces MQTT hints into REST refreshes and keeps polling after removal a
   poll();
   await applied;
   assert.equal(reads, 4);
-  assert.equal(alerts, 2);
+  assert.equal(alerts, 3, 'recovery requires a post-outage baseline');
 });
 
 test('pairs, migrates, dispatches gated Flow cards, and recovers without replaying', { timeout: 5000 }, async (t) => {
@@ -427,7 +427,9 @@ test('pairs, migrates, dispatches gated Flow cards, and recovers without replayi
   now += 1;
   preview = true;
   settings.emit('set', 'homelink_alarm_flow_preview');
+  await new Promise(setImmediate);
   assert.equal(app.alarmPreviewSince, now);
+  assert.equal(capabilities.get('homelink_maintenance_retrieved_at'), new Date(now).toISOString());
   const seeded = once(events, 'homelink_maintenance_retrieved_at_display');
   now += 300_000;
   poll();
@@ -512,14 +514,14 @@ test('connection checks reject a candidate without replacing saved access', asyn
   });
   app.onInit();
   t.after(() => app.onUninit());
-  assert.deepEqual(await api.getConnectionStatus({ homey }), { state: 'waiting' });
+  assert.deepEqual(app.getConnectionStatus(), { state: 'waiting' });
 
   const candidate = (clientId) => api.checkConnection({ homey, body: { clientId, clientSecret: 'candidate-secret' } });
   await assert.rejects(candidate('bad-id'), { message: 'HomeLINK denied access. Check the Web API credentials and scope.' });
   const check = await candidate('candidate-id');
   assert.deepEqual(check.summary.models, [{ model: 'Ei3028', count: 1, pairable: true, pairableCount: 1 }]);
   assert.doesNotMatch(JSON.stringify(check), /candidate-secret|SYNTHETIC-PRIVATE-SERIAL/);
-  assert.deepEqual(await api.getConnectionStatus({ homey }), { state: 'waiting' });
+  assert.deepEqual(app.getConnectionStatus(), { state: 'waiting' });
   const waiting = (await api.getSupportReport({ homey })).report;
   assert.match(waiting, /Web API inventory — Waiting for the first read/);
   assert.match(waiting, /No applicable devices paired/);
@@ -536,6 +538,30 @@ test('connection checks reject a candidate without replacing saved access', asyn
   assert.deepEqual([...savedInventory.devices.values()].map((row) => row.model), ['Ei3030']);
   assert.equal((await api.getConnectionStatus({ homey })).state, 'available');
   now += 180_001;
-  assert.deepEqual(await api.getConnectionStatus({ homey }), { state: 'stale', fetchedAt: 120_000 });
+  assert.deepEqual(app.getConnectionStatus(), { state: 'stale', fetchedAt: 120_000 });
   assert.match((await api.getSupportReport({ homey })).report, /Web API inventory — Stale/);
+});
+
+test('a saved key can show detected models before pairing without starting background polling', async (t) => {
+  const settings = new EventEmitter();
+  settings.get = (key) => key === 'homelink_web_api' ? { clientId: 'test', clientSecret: 'test' } : undefined;
+  const homey = { settings, setInterval: t.mock.fn(), clearInterval() {} };
+  const App = loadAdapter('../app', 'App', FakeHomeyObject);
+  homey.app = new App(homey);
+  const fetch = t.mock.method(globalThis, 'fetch', async (url) => new URL(url).pathname === '/oauth2'
+    ? Response.json({ accessToken: 'synthetic' })
+    : Response.json({ results: [{ serialNumber: 'SYNTHETIC-GW', model: 'Ei1000G' }] }));
+  homey.app.onInit();
+  t.after(() => homey.app.onUninit());
+  const api = require('../api');
+  const status = await api.getConnectionStatus({ homey });
+  assert.equal(status.state, 'available');
+  assert.equal(status.summary.pairable, 1);
+  assert.ok(status.modelArtwork.Ei1000G);
+  assert.equal(fetch.mock.callCount(), 2);
+  await api.getConnectionStatus({ homey });
+  const [poll] = homey.setInterval.mock.calls[0].arguments;
+  poll();
+  await new Promise(setImmediate);
+  assert.equal(fetch.mock.callCount(), 2);
 });

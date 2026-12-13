@@ -4,6 +4,8 @@ Add **HomeLINK overview** to a Homey Pro dashboard to see how many paired device
 
 The widget uses the [Homey Apps SDK widget API](https://apps.developer.homey.app/the-basics/widgets), a widget-scoped GET route and a fixed 160 px layout. It uses Homey’s light and dark colours and ships an abstract preview for each theme. The Homey client can refresh the cache view without making a HomeLINK request. The API returns only aggregate counts and the oldest device sync time. A device with a cloud sync older than three minutes drops out of the reporting count. Maintenance coverage is displayed separately.
 
+Both widgets refresh every minute. If Homey takes longer than 15 seconds to respond, the widget clears its figures and retries on the next interval. Returning to a restored dashboard page starts a fresh read.
+
 On the authorised Homey Pro, verify the label, readability, light and dark themes, no paired devices, partial coverage, stale data and a successful recovery. Compare the displayed counts with the paired device tiles.
 
 ## HomeLINK service

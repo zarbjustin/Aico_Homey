@@ -208,3 +208,22 @@ test('quarantines inconsistent alarm data without erasing validated maintenance 
   assert.equal(snapshot.activeByDevice.size, 1);
   assert.equal(snapshot.alarmsByDevice, null);
 });
+
+test('does not reuse future inventory when the hub clock moves backwards', async () => {
+  let now = 100_000;
+  const { client } = clientFor([{ body: token }, { body: inventory }, { body: { results: [] } }], () => now);
+  await client.getInventory();
+  now -= 60_000;
+  assert.deepEqual(await client.getInventory(), { fetchedAt: now, rows: [] });
+});
+
+test('contradictory alert pagination cannot produce a false clear or seed the cache', async () => {
+  const row = { category: 'INSIGHT' };
+  for (const metadata of [{ totalPages: 0 }, { limit: 0 }, { limit: '1' }, { limit: -1 }]) {
+    const { client } = clientFor([
+      { body: token }, { body: { results: [row], ...metadata } }, { body: { results: [] } },
+    ]);
+    await assert.rejects(client.getPropertyMaintenance('SYNTHETIC-A'), /incomplete property alert/);
+    assert.equal((await client.getPropertyMaintenance('SYNTHETIC-A')).activeByDevice.size, 0);
+  }
+});
