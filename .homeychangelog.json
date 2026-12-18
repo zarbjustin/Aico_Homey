@@ -1,4 +1,7 @@
 {
+  "1.0.2": {
+    "en": "Shorter Flow card titles and clearer widget previews in light and dark mode. Existing Flows and device pairings stay in place."
+  },
   "1.0.1": {
     "en": "Show detected devices before pairing, refresh reports after outages and handle incomplete alerts more carefully. Dashboard widgets recover from stalled updates and device dates use shorter month names."
   },
