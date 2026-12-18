@@ -1,6 +1,6 @@
 # Fire and carbon monoxide Flow preview
 
-The **HomeLINK reports a fire alarm** and **HomeLINK reports a carbon monoxide alarm** cards are available for device Flows and Advanced Flow. Both are off by default. The settings page enables dispatch for an agreed Homey Pro validation. For each new report the card provides the number of newly observed alerts and the time Homey retrieved them.
+The **A fire alarm was reported** and **A carbon monoxide alarm was reported** cards are available for device Flows and Advanced Flow. Both are off by default. The settings page enables dispatch for an agreed Homey Pro validation. For each new report the card provides the number of newly observed alerts and the time Homey retrieved them.
 
 ## Offline verification
 
