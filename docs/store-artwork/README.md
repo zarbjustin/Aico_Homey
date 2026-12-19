@@ -2,12 +2,16 @@
 
 The two SVGs here are retired illustration sources from the first submission. Do not export them for another review. The app icon and paired device icons are separate assets.
 
-Use two different, genuine photographs cleared for distribution in the public repository, app package and Homey App Store. Keep original files and permission records outside the repository. Remove identifying details, camera metadata and location data from all exports.
+The listing uses [Aico’s hallway photo](https://www.aico.co.uk/homeowner/wp-content/uploads/2022/04/aico_lifestyle_0075_r-2500x1668.jpg). Crop the 2500 × 1668 original to 1440 × 1008 starting at x = 417, y = 52. This keeps the alarm above the installer in view at the smallest size.
+
+The driver uses the [Ei3030 front view](https://www.aico.co.uk/wp-content/uploads/2020/08/EI3030_MAIN.jpg) from [Aico’s product gallery](https://www.aico.co.uk/product/ei3030-multi-sensor-fire-and-carbon-monoxide-alarm/). Use the full 4000 × 4000 square, including the white space around the rim.
+
+Export each size directly from the original in sRGB with Lanczos resampling. Remove embedded metadata. Keep the originals and any permission records outside the repository. The photographs remain subject to [Aico’s copyright notice](https://www.aico.co.uk/copyright-notice/).
 
 | Subject | Directory | Small | Large | XLarge |
 | --- | --- | --- | --- | --- |
-| Installed alarm in a bright hallway or landing | `assets/images` | 250 × 175 | 500 × 350 | 1000 × 700 |
-| Supported alarm, complete rim visible on white | `drivers/homelink-device/assets/images` | 75 × 75 | 500 × 500 | 1000 × 1000 |
+| Installer fitting a ceiling alarm in a hallway | `assets/images` | 250 × 175 | 500 × 350 | 1000 × 700 |
+| Ei3030 on white | `drivers/homelink-device/assets/images` | 75 × 75 | 500 × 500 | 1000 × 1000 |
 
 Use `small.png`, `large.png` and `xlarge.png`. Check the small images at native size and inspect all six exports for clarity and privacy. Follow [Homey's image rules](https://apps.developer.homey.app/app-store/guidelines#id-1-4-images).
 

@@ -50,7 +50,9 @@ For supported fields and models, see [compatibility](docs/compatibility.md). The
 
 Copyright (c) 2026 zarbjustin.
 
-This project is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
+The app code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
+
+The [hallway photograph](https://www.aico.co.uk/homeowner/articles/how-to-replace-a-fire-alarm/) and [Ei3030 product photograph](https://www.aico.co.uk/product/ei3030-multi-sensor-fire-and-carbon-monoxide-alarm/) come from Aico. The photographs retain their original copyright. See [Aico’s copyright notice](https://www.aico.co.uk/copyright-notice/).
 
 ## References
 

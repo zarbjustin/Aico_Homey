@@ -78,7 +78,7 @@ npm run check:package
 npx --yes homey@4.5.3 app validate --level publish
 ```
 
-The browser checks serve the actual settings and widget files over a simulated Homey bridge with external requests blocked. They exercise a narrow viewport, both widget themes, credential handling and refresh errors. The package check expects the output of `app build`, which includes runtime dependencies. Run it before `app validate`, which restages the app for validation. CI runs the same checks and records the checked out commit and staging content fingerprint in the job summary.
+The browser checks serve the actual settings and widget files over a simulated Homey bridge with external requests blocked. They exercise a narrow viewport, both widget themes, credential handling and refresh errors. The package check expects the output of `app build`, which includes runtime dependencies. Run it before `app validate`, which restages the app for validation. CI runs the package checks in submission mode to catch the rejected artwork. It records the checked out commit and staging content fingerprint in the job summary.
 
 Before uploading, check the [Store artwork](store-artwork/README.md) and run `npm run check:submission` against the full build. Review the Flow titles and both widget themes at picker size.
 
