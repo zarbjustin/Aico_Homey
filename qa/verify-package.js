@@ -52,12 +52,49 @@ for (const file of ['qa', 'test', 'docs', '.git', '.env', 'env.json', 'private',
 }
 
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+function verifyImage(relative, width, height, source = relative) {
+  const data = fs.readFileSync(path.join(build, relative));
+  assert.ok(data.subarray(0, png.length).equals(png), 'Expected PNG at ' + relative);
+  assert.equal(data.toString('ascii', 12, 16), 'IHDR', relative);
+  assert.equal(data.readUInt32BE(16), width, relative + ' width');
+  assert.equal(data.readUInt32BE(20), height, relative + ' height');
+  assert.ok(data.equals(fs.readFileSync(path.join(root, source))), 'Stale packaged image ' + relative);
+  return sha256(data);
+}
+
+// Homey validates dimensions but cannot tell a product photo from an illustration.
+const rejected = new Set([
+  'a052b11857485091f08c3d72adc64d9fb9009dfd3dbf97a28a89868e6f5cafdb',
+  'a5c5812543b5c857258fe8a787edbd6f6556171e982450756e8f4604b902a4ed',
+  'db892a4a9b2653e8c99cd7c12b3e6932834e2956944492e2eea2976c94fd2c40',
+  '7bc6e5b806a65258bd65bfee61a368778a32144a5bc04894555a451389a5d35d',
+  '000340cc28c1d2692b200b923bb798313c945b2afb23abc5cbb362d692fa0943',
+  '263ba01f760e5dc59e5dc3711661f0aa82057ee648233adca304a1c342689c40',
+]);
+const illustrations = [];
+const driver = manifest.drivers.find(({ id }) => id === 'homelink-device');
+for (const [folder, images, sizes] of [
+  ['assets/images', manifest.images, [[250, 175], [500, 350], [1000, 700]]],
+  ['drivers/homelink-device/assets/images', driver.images, [[75, 75], [500, 500], [1000, 1000]]],
+]) {
+  for (const [index, name] of ['small', 'large', 'xlarge'].entries()) {
+    const relative = folder + '/' + name + '.png';
+    assert.equal(images[name], '/' + relative);
+    if (rejected.has(verifyImage(relative, ...sizes[index]))) illustrations.push(relative);
+  }
+}
+if (illustrations.length) {
+  console.warn('Store submission blocked. Replace ' + illustrations.length + ' rejected illustration exports with cleared photographs.');
+  if (process.argv.includes('--submission')) process.exitCode = 1;
+}
+
 for (const widget of ['overview', 'service']) {
   assert.ok(manifest.widgets[widget], 'Missing widget manifest for ' + widget);
-  assert.ok(exists('widgets/' + widget + '/public/index.html'));
+  const folder = 'widgets/' + widget + '/';
+  assert.ok(exists(folder + 'public/index.html'));
   for (const theme of ['light', 'dark']) {
-    const preview = 'widgets/' + widget + '/__assets__/preview-' + theme + '.png';
-    assert.deepEqual(fs.readFileSync(path.join(build, preview)).subarray(0, png.length), png);
+    const preview = 'preview-' + theme + '.png';
+    verifyImage(folder + '__assets__/' + preview, 1024, 1024, folder + preview);
   }
 }
 
