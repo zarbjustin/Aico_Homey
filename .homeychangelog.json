@@ -1,4 +1,7 @@
 {
+  "1.0.3": {
+    "en": "The HomeLINK settings page now shows the Zarb Limited logo beside the heading in light and dark mode."
+  },
   "1.0.2": {
     "en": "New app and device photos, shorter Flow card titles and simpler widget previews in light and dark mode. Existing Flows and pairings stay in place."
   },
