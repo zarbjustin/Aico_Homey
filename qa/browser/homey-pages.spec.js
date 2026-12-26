@@ -16,6 +16,10 @@ const exampleReport = 'Aico HomeLINK support report\nApp version 0.13.1\nWeb API
 
 async function openHomeyPage(page, folder, fixture) {
   const routes = new Map([['/index.html', 'text/html']]);
+  if (fixture.kind === 'settings') {
+    routes.set('/branding/zarb-aico-for-light.svg', 'image/svg+xml');
+    routes.set('/branding/zarb-aico-for-dark.svg', 'image/svg+xml');
+  }
   if (fixture.kind === 'widget') {
     routes.set('/' + fixture.name + '.js', 'application/javascript');
     routes.set('/' + fixture.name + '.css', 'text/css');
@@ -94,6 +98,23 @@ async function expectNarrowLayout(page, width, height) {
 
 test.describe('Settings', () => {
   test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+
+  test('switches the settings logo with the theme beside a wrapping heading', async ({ page }) => {
+    await openHomeyPage(page, 'settings', { kind: 'settings' });
+    const heading = page.getByRole('heading', { level: 1, name: 'HomeLINK connection' });
+    const logo = page.getByRole('img', { name: 'Zarb Limited' });
+    await page.addStyleTag({ content: '#connection-title { font-size: 36px; }' });
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(logo).toHaveJSProperty('currentSrc', origin + '/branding/zarb-aico-for-' + theme + '.svg');
+      await logo.evaluate(image => image.decode());
+      await expect(logo).toBeVisible();
+      const title = await heading.boundingBox();
+      const image = await logo.boundingBox();
+      expect(title.x + title.width).toBeLessThan(image.x);
+      await expectNarrowLayout(page, 320);
+    }
+  });
 
   test('opens first-time setup, connects in one step and shows distinct detected models', async ({ page }) => {
     await openHomeyPage(page, 'settings', { kind: 'settings', unconfigured: true });

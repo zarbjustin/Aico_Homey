@@ -7,7 +7,34 @@
   <script src="/homey.js" data-origin="settings"></script>
   <style>
     [hidden] { display: none !important; }
-    #connection-title { margin-block: 0; }
+    header.homey-header {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(8px, 3vw, 12px);
+    }
+    #connection-title {
+      margin-block: 0;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .settings-wordmark {
+      box-sizing: border-box;
+      flex: 0 0 27%;
+      min-width: 0;
+      max-width: 98px;
+      padding: 4px;
+      border-radius: 8px;
+      color-scheme: light dark;
+      background-color: Canvas;
+    }
+    .settings-wordmark img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
     #connection-state { font-weight: 600; }
     #status:empty, #saved-inventory:empty, #tested-inventory:empty { display: none; }
     .settings-section { margin-block: 1.25rem; }
@@ -55,6 +82,10 @@
 <body>
   <header class="homey-header">
     <h1 id="connection-title" class="homey-title">HomeLINK connection</h1>
+    <picture class="settings-wordmark">
+      <source media="(prefers-color-scheme: dark)" srcset="branding/zarb-aico-for-dark.svg">
+      <img src="branding/zarb-aico-for-light.svg" alt="Zarb Limited" width="276" height="133">
+    </picture>
   </header>
   <section aria-labelledby="connection-title">
     <p id="connection-state" role="status">Checking saved connection…</p>
